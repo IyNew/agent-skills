@@ -2,7 +2,9 @@
 
 When `--llm-url` is configured, regex pattern matching is replaced by AI-powered
 analysis. The daemon sends accumulated log lines plus a natural-language
-instruction to an LLM endpoint, which decides whether to notify.
+instruction to an LLM endpoint, which decides whether to notify. Staleness
+timeout handling still runs locally; the first staleness timeout pauses the
+session (marks it inactive) and exits the daemon. Use `watchdog.py start <name>` to resume.
 
 ## Configuration Flags
 

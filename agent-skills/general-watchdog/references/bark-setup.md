@@ -11,7 +11,7 @@ daemon sends alerts through Bark's HTTP API.
    ```
    watchdog.py setup-token <token>
    ```
-   This saves to `~/.watchdog/sessions.json` and sends a test notification.
+   This saves to the project's `.watchdogrc` file and sends a test notification.
 4. If the test notification fails, check:
    - The app shows "Registered" status (not "Connecting")
    - Token was copied correctly (no extra spaces)
@@ -19,7 +19,7 @@ daemon sends alerts through Bark's HTTP API.
 
 ## Self-Hosted Bark
 
-If running your own Bark server, set the environment variable before using watchdong:
+If running your own Bark server, set the environment variable before using watchdog:
 
 ```bash
 export BARK_SERVER=https://your-server.com
@@ -29,5 +29,5 @@ Then use the same `setup-token` command with your self-hosted token.
 
 ## Token Storage
 
-The token is stored in `~/.watchdog/sessions.json` under the `bark_token` key.
-It is shared across all watchdog sessions.
+The token is stored in `.watchdogrc` under the `bark_token` key.
+It is shared across all watchdog sessions in the project.

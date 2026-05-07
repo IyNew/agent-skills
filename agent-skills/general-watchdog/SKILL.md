@@ -68,19 +68,42 @@ watchdog.py remove <name>     # Stop + delete session
 
 **Rule-based** — matches lines against `--patterns` (regex, case-insensitive).
 Log staleness triggers if the file hasn't been modified for `--staleness`
-minutes. Finished markers (`finished`, `completed`, `SUCCESS`, `DONE`) are
-always active.
+minutes. When the first staleness is detected, the daemon sends a push
+notification with "⏸️ Paused:", marks the session as inactive, and exits.
+The session config is preserved — use `watchdog.py start <name>` to resume.
+Finished markers (`finished`, `completed`, `SUCCESS`, `DONE`) are always
+active.
 
 **Smart LLM** — sends the last 50 log lines to `--llm-url` with
 `--llm-instruction`. The LLM responds with `{"decision": "notify"|"ignore",
 "reason": "...", "title": "..."}`. Only Bark-notifies when the LLM says
 "notify". Fails safe on LLM errors.
 
-## Files
+## Config File
 
-All data under `~/.watchdog/`:
-- `sessions.json` — Bark token and all session configs
-- `daemon.log` — Daemon activity log
+All config is stored in a single `.watchdogrc` file (JSON format) in the
+project directory. You can override with `--config <path>` or the
+`WATCHDOG_CONFIG` environment variable.
+
+Config location precedence:
+1. `--config <path>` CLI flag
+2. `WATCHDOG_CONFIG` env variable
+3. `./.watchdogrc` (project root)
+4. `~/.watchdog/sessions.json` (fallback)
+
+The daemon log (`watchdog-daemon.log`) is written alongside the config file.
+
+## Agent Prompting
+
+If the user says "watch this log" or "monitor this file" without specifying
+settings, prompt them for the required information:
+
+- **Session name** — a short identifier (e.g. "build", "training")
+- **Log file path** — absolute or relative path to the file
+- **Detection mode** — rule-based (regex) or smart LLM
+- **Bark token** — if not already configured
+
+Ask one question at a time rather than dumping all questions at once.
 
 ## Reference
 

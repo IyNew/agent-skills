@@ -32,13 +32,32 @@ import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-# ---------------------------------------------------------------------------
-# Constants
-# ---------------------------------------------------------------------------
+_CONFIG_PATH: Path | None = None  # set by resolve_config()
 
-CONFIG_DIR = Path.home() / ".watchdog"
-CONFIG_FILE = CONFIG_DIR / "sessions.json"
-DAEMON_LOG = CONFIG_DIR / "daemon.log"
+
+def resolve_config(config_arg: str | None = None) -> Path:
+    global _CONFIG_PATH
+    if config_arg:
+        _CONFIG_PATH = Path(os.path.abspath(config_arg))
+    elif "WATCHDOG_CONFIG" in os.environ:
+        _CONFIG_PATH = Path(os.path.abspath(os.environ["WATCHDOG_CONFIG"]))
+    else:
+        local = Path.cwd() / ".watchdogrc"
+        _CONFIG_PATH = local if local.exists() else Path.home() / ".watchdog" / "sessions.json"
+    _CONFIG_PATH.parent.mkdir(parents=True, exist_ok=True)
+    return _CONFIG_PATH
+
+
+def get_config_path() -> Path:
+    global _CONFIG_PATH
+    if _CONFIG_PATH is None:
+        _CONFIG_PATH = resolve_config()
+    return _CONFIG_PATH
+
+
+def get_daemon_log_path() -> Path:
+    return get_config_path().parent / "watchdog-daemon.log"
+
 
 DEFAULT_PATTERNS = ["ERROR", "FATAL", "Exception", "Traceback", "FAILED", "CRITICAL"]
 DEFAULT_FINISHED = ["finished", "completed", "SUCCESS", "DONE"]
@@ -54,7 +73,7 @@ def log(msg: str) -> None:
     """Append a timestamped message to the daemon log file."""
     ts = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
     try:
-        with open(DAEMON_LOG, "a") as f:
+        with open(get_daemon_log_path(), "a") as f:
             f.write(f"[{ts}] {msg}\n")
     except OSError:
         pass  # nowhere to log the logging failure
@@ -67,9 +86,9 @@ def log(msg: str) -> None:
 
 def load_config() -> dict:
     """Load config from *sessions.json*.  Returns a sensible default on error."""
-    if CONFIG_FILE.exists():
+    if get_config_path().exists():
         try:
-            return json.loads(CONFIG_FILE.read_text())
+            return json.loads(get_config_path().read_text())
         except (json.JSONDecodeError, OSError):
             pass
     return {"bark_token": "", "sessions": {}}
@@ -77,10 +96,24 @@ def load_config() -> dict:
 
 def save_config(config: dict) -> None:
     """Atomically write *config* to *sessions.json*."""
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-    tmp = CONFIG_FILE.with_suffix(".tmp")
+    get_config_path().parent.mkdir(parents=True, exist_ok=True)
+    tmp = get_config_path().with_suffix(".tmp")
     tmp.write_text(json.dumps(config, indent=2, ensure_ascii=False))
-    tmp.rename(CONFIG_FILE)
+    tmp.rename(get_config_path())
+
+
+def pause_session(name: str) -> None:
+    """Mark a session as inactive, keep config so user can restart."""
+    config = load_config()
+    if name in config.get("sessions", {}):
+        s = config["sessions"][name]
+        s["pid"] = None
+        s["active"] = False
+        config["sessions"][name] = s
+        save_config(config)
+        log(f"[{name}] Session paused (staleness)")
+    else:
+        log(f"[{name}] Session already absent: (staleness)")
 
 
 # ---------------------------------------------------------------------------
@@ -170,6 +203,8 @@ def _daemon_rule_based(name: str, session: dict, token: str) -> None:
 
     log(f"[{name}] Daemon started (rule-based) — interval={interval}s  "
         f"staleness={staleness}min  patterns={patterns}")
+    send_bark(token, f"\U0001f7e2 Watchdog started: {name}", f"Monitoring {logfile} every {interval}s")
+    log(f"[{name}] Startup notification sent")
 
     while True:
         try:
@@ -178,14 +213,15 @@ def _daemon_rule_based(name: str, session: dict, token: str) -> None:
                 mtime = os.path.getmtime(logfile)
                 age_minutes = (time.time() - mtime) / 60.0
                 if age_minutes > staleness and not staleness_notified:
-                    title = f"\u26a0\ufe0f Stale: {name}"
+                    title = f"\u23f8\ufe0f Paused: {name}"
                     body = (
                         f"Log file not modified in {age_minutes:.1f} minutes "
                         f"(threshold: {staleness} min)"
                     )
                     send_bark(token, title, body)
-                    log(f"[{name}] Staleness notification: {body}")
-                    staleness_notified = True
+                    log(f"[{name}] Staleness pause triggered: {body}")
+                    pause_session(name)
+                    return
                 elif age_minutes <= staleness:
                     staleness_notified = False
             except OSError as exc:
@@ -265,6 +301,8 @@ def _daemon_llm(name: str, session: dict, token: str) -> None:
 
     log(f"[{name}] Daemon started (LLM mode) — interval={interval}s  "
         f"staleness={staleness}min  model={llm_model or '(not set)'}")
+    send_bark(token, f"\U0001f7e2 Watchdog started: {name}", f"Monitoring {logfile} every {interval}s")
+    log(f"[{name}] Startup notification sent")
 
     while True:
         try:
@@ -273,14 +311,15 @@ def _daemon_llm(name: str, session: dict, token: str) -> None:
                 mtime = os.path.getmtime(logfile)
                 age_minutes = (time.time() - mtime) / 60.0
                 if age_minutes > staleness and not staleness_notified:
-                    title = f"\u26a0\ufe0f Stale: {name}"
+                    title = f"\u23f8\ufe0f Paused: {name}"
                     body = (
                         f"Log file not modified in {age_minutes:.1f} minutes "
                         f"(threshold: {staleness} min)"
                     )
                     send_bark(token, title, body)
-                    log(f"[{name}] Staleness notification: {body}")
-                    staleness_notified = True
+                    log(f"[{name}] Staleness pause triggered: {body}")
+                    pause_session(name)
+                    return
                 elif age_minutes <= staleness:
                     staleness_notified = False
             except OSError as exc:
@@ -394,7 +433,7 @@ def cmd_setup_token(token: str) -> None:
     config = load_config()
     config["bark_token"] = token
     save_config(config)
-    print(f"\u2713 Bark token saved to {CONFIG_FILE}")
+    print(f"\u2713 Bark token saved to {str(get_config_path())}")
     print("  Sending test notification\u2026")
 
     ok = send_bark(
@@ -537,9 +576,9 @@ def _start_daemon(name: str, session: dict, config: dict) -> None:
     script = os.path.abspath(__file__)
 
     try:
-        daemon_log_handle = open(DAEMON_LOG, "a")
+        daemon_log_handle = open(str(get_daemon_log_path()), "a")
         proc = subprocess.Popen(
-            [sys.executable, script, "daemon", name],
+            [sys.executable, script, "--config", str(get_config_path()), "daemon", name],
             start_new_session=True,
             stdout=daemon_log_handle,
             stderr=subprocess.STDOUT,
@@ -612,7 +651,8 @@ def cmd_show(name: str) -> None:
     print(f"  Interval:    {s.get('interval', DEFAULT_INTERVAL)} s")
     print(f"  Staleness:   {s.get('staleness_minutes', DEFAULT_STALENESS)} min")
     print(f"  Mode:        {mode}")
-    print(f"  Active:      {'\U0001f7e2 Yes' if alive else '\U0001f534 No'}")
+    active_status = "\U0001f7e2 Yes" if alive else "\U0001f534 No"
+    print(f"  Active:      {active_status}")
     print(f"  PID:         {pid if alive else '-'}")
     print(f"  Created:     {s.get('created_at', '?')}")
 
@@ -663,6 +703,7 @@ def _build_parser() -> argparse.ArgumentParser:
         ),
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
+    parser.add_argument("--config", help="Path to watchdog config file (default: ./.watchdogrc)")
     sub = parser.add_subparsers(dest="command", help="Available subcommands")
 
     # setup-token
@@ -734,10 +775,9 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
-    CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-
     parser = _build_parser()
     args = parser.parse_args()
+    resolve_config(config_arg=args.config)
 
     if not args.command:
         parser.print_help()

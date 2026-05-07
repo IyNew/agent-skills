@@ -69,7 +69,7 @@ watchdog.py remove <name>     # Stop + delete session
 **Rule-based** — matches lines against `--patterns` (regex, case-insensitive).
 Log staleness triggers if the file hasn't been modified for `--staleness`
 minutes. When the first staleness is detected, the daemon sends a push
-notification with "⏸️ Paused:", marks the session as inactive, and exits.
+notification with "⏸️ Paused:", marks the session as inactive, and stop the watch daemon.
 The session config is preserved — use `watchdog.py start <name>` to resume.
 Finished markers (`finished`, `completed`, `SUCCESS`, `DONE`) are always
 active.

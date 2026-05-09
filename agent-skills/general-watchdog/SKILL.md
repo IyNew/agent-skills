@@ -17,11 +17,19 @@ Monitor log files in the background. Get push notifications on your phone when
 errors, timeouts, or job completions happen. Two detection modes:
 **rule-based** (regex patterns) and **smart LLM** (AI decides what matters).
 
+## Building
+
+From the `scripts/` directory:
+```
+cd scripts && go build -o watchdog .
+```
+Requires Go 1.21+. The binary is a single static executable with no dependencies.
+
 ## Quick Start
 
 ```
-watchdog.py setup-token <bark-token>
-watchdog.py create <name> <logfile> [options]
+./watchdog setup-token <bark-token>
+./watchdog create <name> <logfile> [options]
 ```
 
 ## Modes
@@ -32,7 +40,7 @@ Match new log lines against regex patterns. Detects error keywords, log
 staleness, and finished-job markers.
 
 ```
-watchdog.py create build /var/log/build.log --interval 15 --staleness 10
+./watchdog create build /var/log/build.log --interval 15 --staleness 10
 ```
 
 | Flag | Default | Description |
@@ -48,20 +56,20 @@ snippets to an LLM which decides whether to notify. See
 [references/llm-mode.md](references/llm-mode.md).
 
 ```
-watchdog.py create training /var/log/training.log \
-  --llm-url http://localhost:11434/v1/chat/completions \
-  --llm-model llama3.2 \
+./watchdog create training /var/log/training.log 
+  --llm-url http://localhost:11434/v1/chat/completions 
+  --llm-model llama3.2 
   --llm-instruction "Notify me when accuracy drops below 90% or an error occurs"
 ```
 
 ## Session Management
 
 ```
-watchdog.py list              # Table of sessions (name, status, PID, mode)
-watchdog.py show <name>       # Full session details
-watchdog.py start <name>      # Start daemon
-watchdog.py stop <name>       # Stop daemon (keep config)
-watchdog.py remove <name>     # Stop + delete session
+./watchdog list              # Table of sessions (name, status, PID, mode)
+./watchdog show <name>       # Full session details
+./watchdog start <name>      # Start daemon
+./watchdog stop <name>       # Stop daemon (keep config)
+./watchdog remove <name>     # Stop + delete session
 ```
 
 ## Detection Details
@@ -70,7 +78,7 @@ watchdog.py remove <name>     # Stop + delete session
 Log staleness triggers if the file hasn't been modified for `--staleness`
 minutes. When the first staleness is detected, the daemon sends a push
 notification with "⏸️ Paused:", marks the session as inactive, and stop the watch daemon.
-The session config is preserved — use `watchdog.py start <name>` to resume.
+The session config is preserved — use `./watchdog start <name>` to resume.
 Finished markers (`finished`, `completed`, `SUCCESS`, `DONE`) are always
 active.
 

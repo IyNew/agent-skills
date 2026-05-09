@@ -4,7 +4,7 @@ When `--llm-url` is configured, regex pattern matching is replaced by AI-powered
 analysis. The daemon sends accumulated log lines plus a natural-language
 instruction to an LLM endpoint, which decides whether to notify. Staleness
 timeout handling still runs locally; the first staleness timeout pauses the
-session (marks it inactive) and exits the daemon. Use `watchdog.py start <name>` to resume.
+session (marks it inactive) and exits the daemon. Use `./watchdog start <name>` to resume.
 
 ## Configuration Flags
 
@@ -29,7 +29,7 @@ session (marks it inactive) and exits the daemon. Use `watchdog.py start <name>`
 
 **Local ollama (no API key needed):**
 ```
-watchdog.py create training /var/log/training.log \
+./watchdog create training /var/log/training.log \
   --llm-url http://localhost:11434/v1/chat/completions \
   --llm-model llama3.2 \
   --llm-instruction "Notify me when training finishes, loss diverges, or an error occurs"
@@ -37,7 +37,7 @@ watchdog.py create training /var/log/training.log \
 
 **OpenAI:**
 ```
-watchdog.py create deploy /var/log/deploy.log \
+./watchdog create deploy /var/log/deploy.log \
   --llm-url https://api.openai.com/v1/chat/completions \
   --llm-model gpt-4o-mini \
   --llm-key sk-xxxxxxxx \
@@ -46,7 +46,7 @@ watchdog.py create deploy /var/log/deploy.log \
 
 **Anthropic (via compatible proxy):**
 ```
-watchdog.py create server /var/log/server.log \
+./watchdog create server /var/log/server.log \
   --llm-url https://your-proxy/v1/chat/completions \
   --llm-model claude-3-5-sonnet \
   --llm-key sk-ant-xxxxxxxx \

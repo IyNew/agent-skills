@@ -9,7 +9,7 @@ daemon sends alerts through Bark's HTTP API.
 2. Open the app — the home screen shows your device token (a UUID or hex string)
 3. Register the token with watchdog:
    ```
-   watchdog.py setup-token <token>
+   ./watchdog setup-token <token>
    ```
    This saves to the project's `.watchdogrc` file and sends a test notification.
 4. If the test notification fails, check:

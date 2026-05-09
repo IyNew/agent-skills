@@ -1,0 +1,17 @@
+# Go binaries
+agent-skills/general-watchdog/scripts/watchdog
+agent-skills/general-watchdog/scripts/watchdog.exe
+
+# Go workspace
+agent-skills/general-watchdog/scripts/.vscode/
+agent-skills/general-watchdog/scripts/.idea/
+
+# Temp config files (created during testing)
+.watchdogrc
+/tmp/watchdog-*.json
+
+# macOS
+.DS_Store
+
+# Opencode files
+.sisyphus/
